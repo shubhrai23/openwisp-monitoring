@@ -394,8 +394,21 @@ class AbstractMetric(TimeStampedEditableModel):
             alert_settings, value, time, retention_policy, send_alert
         )
         is_healthy_tolerant_changed = tolerance_healthy_changed_first_time is not None
-        # Do nothing if none of the fields changed.
+        # Do nothing if none of the fields changed, unless status is unknown.
         if not is_healthy_changed and not is_healthy_tolerant_changed:
+            target = self.content_object
+            try:
+                if hasattr(target, "monitoring") and target.monitoring.status == "unknown":
+                    threshold_crossed.send(
+                        sender=self.__class__,
+                        alert_settings=alert_settings,
+                        metric=self,
+                        target=target,
+                        first_time=False,
+                        tolerance_crossed=False,
+                    )
+            except ObjectDoesNotExist:
+                pass
             return
         update_fields = []
         if is_healthy_changed:
